@@ -1,7 +1,8 @@
 name: Dependabot auto-merge
 
 # 中身が安全な Dependabot の PR だけに auto-merge を付け、必須のチェックが通ったら GitHub がマージする。
-# 安全 = Cargo の依存は互換の範囲の版上げか dev-dependencies だけ、actions は rust-toolchain でなく release.yml を変えないもの。
+# 安全 = Cargo の依存は互換の範囲の版上げか dev-dependencies だけ、npm は devDependencies の互換の範囲の版上げだけ、
+# actions は rust-toolchain でなく release.yml を変えないもの。
 # ほかは開いたまま残し、人が判断する。
 # ひな形の正: uiuifree/claude-config の skills/oss-release/dependabot-automerge.yml
 on: pull_request
@@ -50,12 +51,15 @@ jobs:
           def safe(dep, files):
               if dep["packageEcosystem"] == "github_actions":
                   return dep["dependencyName"] != "dtolnay/rust-toolchain" and not any(f.endswith("/release.yml") for f in files)
+              if dep["packageEcosystem"] == "npm_and_yarn":
+                  return dep["dependencyType"] == "direct:development" and in_range(dep)
               if dep["packageEcosystem"] != "cargo":
                   return False
-              if dep["dependencyType"] == "direct:development":
-                  return True
+              return dep["dependencyType"] == "direct:development" or in_range(dep)
+
+          def in_range(dep):
               pairs = versions(dep)
-              # プレリリースの版は Cargo の互換の範囲に入らない
+              # プレリリースの版は互換の範囲に入らない
               return bool(pairs) and all("-" not in prev + new and compat(prev) == compat(new) for prev, new in pairs)
 
           deps = json.loads(os.environ["DEPS"] or "[]")
